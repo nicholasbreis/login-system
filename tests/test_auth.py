@@ -14,7 +14,7 @@ def login(client: TestClient, password: str = PASSWORD, email: str = EMAIL):
     return client.post("/api/login", json={"email": email, "password": password})
 
 
-# --- Cadastro ---------------------------------------------------------------
+#Cadastro
 
 
 def test_register_reply_does_not_reveal_whether_the_email_exists(
@@ -98,7 +98,7 @@ def test_register_is_rate_limited_per_email_without_changing_the_reply(
     assert len(outbox) == 3
 
 
-# --- Armazenamento ----------------------------------------------------------
+#Armazenamento
 
 
 def test_password_is_stored_as_argon2id_with_unique_salt(client: TestClient, outbox: list[Mail]) -> None:
@@ -134,7 +134,7 @@ def test_outdated_hash_is_upgraded_on_login(client: TestClient, user: str) -> No
     assert not security.needs_rehash(stored)
 
 
-# --- Login e sessão ---------------------------------------------------------
+#Login e sessão
 
 
 def test_login_success_sets_hardened_cookie(client: TestClient, user: str) -> None:
@@ -216,7 +216,7 @@ def test_activity_extends_the_idle_window(client: TestClient, user: str) -> None
     assert scalar("SELECT now() - last_seen_at < interval '1 minute' FROM sessions") is True
 
 
-# --- Recuperação de senha ---------------------------------------------------
+#Recuperação de senha
 
 
 def test_forgot_reply_does_not_reveal_whether_the_email_exists(

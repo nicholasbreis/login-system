@@ -23,5 +23,4 @@ def send(to: str, subject: str, body: str) -> None:
                 smtp.login(settings.smtp_username, settings.smtp_password)
             smtp.send_message(message)
     except (OSError, smtplib.SMTPException) as exc:
-        # O corpo tem tokens, então só o tipo da falha vai para o log.
         logger.error("falha ao enviar e-mail: %s", type(exc).__name__)

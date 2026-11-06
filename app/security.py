@@ -12,7 +12,6 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from .config import get_settings
 
 PASSWORD_MIN_LENGTH = 12
-# Limite superior: evita gastar CPU e memória com entradas gigantes.
 PASSWORD_MAX_LENGTH = 128
 
 _settings = get_settings()
@@ -24,8 +23,6 @@ _hasher = PasswordHasher(
 _hash_slots = threading.BoundedSemaphore(_settings.argon2_max_concurrency)
 _HASH_SLOT_TIMEOUT_SECONDS = 15
 
-# Verificado quando o e-mail não existe, para o login levar o mesmo tempo nos dois
-# casos e o tempo de resposta não revelar quais contas existem.
 _DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(32))
 
 _COMMON_PASSWORDS = frozenset(

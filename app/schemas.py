@@ -9,8 +9,6 @@ def _normalize_email(value: str) -> str:
 
 
 Email = Annotated[EmailStr, AfterValidator(_normalize_email)]
-# Limite generoso no transporte (4 bytes/caractere): a política de tamanho é aplicada
-# depois, em security.password_problem, com mensagem clara para o usuário.
 Password = Annotated[str, Field(min_length=1, max_length=512)]
 Token = Annotated[str, Field(min_length=20, max_length=128)]
 

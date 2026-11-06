@@ -1,11 +1,3 @@
-"""Rotas de autenticação.
-
-Cadastro em duas etapas: primeiro o e-mail, depois a senha, definida pelo link recebido.
-Só quem controla a caixa de entrada cria a conta, o que tem dois efeitos:
-- não há enumeração: a resposta é igual para e-mail novo e já cadastrado;
-- não há pre-hijacking: ninguém deixa uma conta pronta, com senha própria, no e-mail de outra pessoa.
-"""
-
 import logging
 from contextlib import suppress
 from datetime import timedelta
@@ -27,8 +19,6 @@ settings = get_settings()
 audit = logging.getLogger("app.audit")
 router = APIRouter(prefix="/api")
 
-# __Host- faz o navegador exigir Secure, Path=/ e ausência de Domain, o que impede
-# subdomínios de sobrescrever o cookie. Só vale em HTTPS.
 SESSION_COOKIE = "__Host-session" if settings.cookie_secure else "session"
 
 PURPOSE_REGISTER = "register"
@@ -47,7 +37,6 @@ def _client_ip(request: Request) -> str:
 
 
 def _audit(event: str, request: Request, email: str | None = None) -> None:
-    # O e-mail vai como hash: permite correlacionar eventos sem expor dados pessoais.
     subject = security.hash_token(email)[:16] if email else "-"
     audit.info("event=%s ip=%s subject=%s", event, _client_ip(request), subject)
 
@@ -61,7 +50,6 @@ def _too_many(retry_after: int) -> HTTPException:
 
 
 def _rate_limited(request: Request, db: Session, action: str, email: str | None, ip_limit: int) -> bool:
-    """Limita ações que enviam e-mail ou recebem tokens: 3 por hora por e-mail e `ip_limit` por IP."""
     rules = [throttle.rate_rule(f"{action}-ip", _client_ip(request), ip_limit, 3600)]
     if email:
         rules.append(throttle.rate_rule(f"{action}-mail", email, 3, 3600))
@@ -69,7 +57,6 @@ def _rate_limited(request: Request, db: Session, action: str, email: str | None,
 
 
 def _issue_email_token(db: Session, email: str, purpose: str, ttl_seconds: int) -> str:
-    # Só o link mais recente vale: um pedido novo invalida os anteriores.
     db.execute(delete(EmailToken).where(EmailToken.email == email, EmailToken.purpose == purpose))
     token = security.new_token()
     db.add(
@@ -85,14 +72,10 @@ def _issue_email_token(db: Session, email: str, purpose: str, ttl_seconds: int) 
 
 
 def _link(path: str, token: str) -> str:
-    # O token vai no fragmento (#): navegadores não o enviam ao servidor nem o incluem
-    # em Referer, então ele não aparece em logs de acesso ou de proxies.
-    # A base vem da configuração, nunca do Host da requisição (reset poisoning).
     return f"{settings.app_base_url}/#/{path}?token={token}"
 
 
 def _peek_token(db: Session, token: str, purpose: str) -> str | None:
-    """Valida sem consumir. Assim, uma senha recusada não invalida o link."""
     row = db.get(EmailToken, security.hash_token(token))
     if row is None or row.purpose != purpose or row.expires_at <= security.utcnow():
         return None
@@ -100,8 +83,6 @@ def _peek_token(db: Session, token: str, purpose: str) -> str | None:
 
 
 def _consume_token(db: Session, token: str, purpose: str) -> str | None:
-    """Consumo atômico (DELETE ... RETURNING): só uma requisição concorrente vence.
-    Não confirma a transação: quem chama grava o token junto com a alteração."""
     return db.scalar(
         delete(EmailToken)
         .where(
@@ -155,14 +136,13 @@ def current_session(
         db.commit()
         raise unauthenticated
 
-    # Atualiza no máximo uma vez por minuto para não escrever no banco a cada requisição.
     if now - session.last_seen_at > timedelta(seconds=60):
         session.last_seen_at = now
         db.commit()
     return session, user
 
 
-# --- Cadastro ---------------------------------------------------------------
+#Cadastro
 
 
 def _process_register(email: str) -> None:
@@ -188,8 +168,6 @@ def _process_register(email: str) -> None:
 
 @router.post("/register", status_code=status.HTTP_202_ACCEPTED, response_model=Message)
 def register(payload: EmailRequest, request: Request, background: BackgroundTasks, db: Db) -> Message:
-    # Consulta ao banco e envio rodam depois da resposta. O tempo de resposta é o mesmo
-    # para e-mail novo e já cadastrado, então não serve de oráculo de enumeração.
     if not _rate_limited(request, db, "register", payload.email, ip_limit=20):
         background.add_task(_process_register, payload.email)
     _audit("register_requested", request, payload.email)
@@ -206,7 +184,7 @@ def complete_registration(payload: TokenPasswordRequest, request: Request, db: D
         raise HTTPException(status.HTTP_400_BAD_REQUEST, GENERIC_TOKEN_ERROR)
     if problem := security.password_problem(payload.password, email):
         raise HTTPException(422, problem)
-    db.commit()  # não mantém transação aberta durante o Argon2
+    db.commit() 
 
     password_hash = _hash_or_503(payload.password)
     now = security.utcnow()
@@ -224,7 +202,7 @@ def complete_registration(payload: TokenPasswordRequest, request: Request, db: D
     return Message(detail="Cadastro concluído. Você já pode fazer login.")
 
 
-# --- Login e sessão ---------------------------------------------------------
+#Login e sessão 
 
 
 def _notify_account_locked(email: str) -> None:
@@ -255,8 +233,7 @@ def login(
         raise _too_many(retry_after)
 
     user = db.scalar(select(User).where(User.email == payload.email))
-    db.commit()  # não mantém transação aberta durante o Argon2
-
+    db.commit()  
     try:
         if user is None:
             security.burn_dummy_verification(payload.password)
@@ -273,21 +250,16 @@ def login(
         if any(rule.key == throttle.account_key(payload.email) for rule in locked):
             _audit("account_locked", request, payload.email)
             background.add_task(_notify_account_locked, payload.email)
-        # Retorna em vez de levantar HTTPException, que descartaria as tarefas em segundo plano.
         return JSONResponse({"detail": GENERIC_LOGIN_ERROR}, status.HTTP_401_UNAUTHORIZED, background=background)
 
-    # A senha foi aceita: o contador de IP+conta zera, os demais só devolvem a reserva.
     throttle.undo_reservation(db, reserved)
     throttle.clear_keys(db, [throttle.ip_account_key(ip, payload.email)])
     db.commit()
 
-    # Hash com parâmetros antigos é atualizado de forma transparente. Só aqui temos a senha
-    # em claro. Sem capacidade no momento, a atualização fica para o próximo login.
     if security.needs_rehash(user.password_hash):
         with suppress(security.HashCapacityError):
             user.password_hash = security.hash_password(payload.password)
 
-    # Sessão sempre nova após autenticar: evita session fixation.
     token = security.new_token()
     now = security.utcnow()
     db.add(
@@ -322,7 +294,6 @@ def logout(
     db: Db,
     token: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> None:
-    # A sessão é apagada no servidor: um cookie copiado deixa de funcionar na hora.
     if token:
         db.execute(delete(AuthSession).where(AuthSession.token_hash == security.hash_token(token)))
         db.commit()
@@ -335,7 +306,7 @@ def me(current: Annotated[tuple[AuthSession, User], Depends(current_session)]) -
     return current[1]
 
 
-# --- Recuperação de senha ---------------------------------------------------
+#Recuperação de senh
 
 
 def _process_forgot(email: str) -> None:
@@ -375,7 +346,7 @@ def reset_password(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, GENERIC_TOKEN_ERROR)
     if problem := security.password_problem(payload.password, email):
         raise HTTPException(422, problem)
-    db.commit()  # não mantém transação aberta durante o Argon2
+    db.commit()  
 
     password_hash = _hash_or_503(payload.password)
     now = security.utcnow()
@@ -389,9 +360,7 @@ def reset_password(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, GENERIC_TOKEN_ERROR)
     user.password_hash = password_hash
     user.password_changed_at = now
-    # Encerra todas as sessões: se havia um invasor logado, ele perde o acesso.
     db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
-    # Quem provou controlar o e-mail não fica preso a um bloqueio causado por um atacante.
     throttle.clear_keys(
         db,
         [throttle.account_key(email), throttle.ip_account_key(_client_ip(request), email)],

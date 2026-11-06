@@ -1,9 +1,3 @@
-"""Modelo de dados.
-
-Nenhuma tabela guarda segredo em claro: senhas ficam como hash Argon2id; tokens de
-sessão e de e-mail ficam como SHA-256; chaves de throttle não expõem e-mail nem IP.
-"""
-
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -37,7 +31,6 @@ class AuthSession(Base):
 
 
 class EmailToken(Base):
-    """Token de uso único enviado por e-mail (conclusão de cadastro ou redefinição)."""
 
     __tablename__ = "email_tokens"
     __table_args__ = (
@@ -52,7 +45,6 @@ class EmailToken(Base):
 
 
 class Throttle(Base):
-    """Contador de tentativas por chave. Veja app/throttle.py."""
 
     __tablename__ = "throttles"
 

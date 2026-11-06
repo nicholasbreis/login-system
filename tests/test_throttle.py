@@ -114,7 +114,6 @@ def test_valid_login_resets_only_the_ip_account_counter(client: TestClient, user
 
 
 def test_own_valid_logins_do_not_clear_the_ip_counter(client: TestClient, user: str, outbox: list[Mail]) -> None:
-    """Quem tem uma conta válida não pode intercalar logins para nunca atingir o teto do IP."""
     for i in range(99):
         assert login(client, email=f"pessoa{i}@empresa.com.br").status_code == 401
     assert login(client, password=PASSWORD).status_code == 200
@@ -137,7 +136,6 @@ def test_password_reset_releases_the_account_lock(client: TestClient, user: str,
 
 
 def test_parallel_requests_cannot_exceed_the_limit(user: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sem a reserva atômica, todas as requisições simultâneas chegariam ao Argon2."""
     verified: list[int] = []
     original = security.verify_password
 

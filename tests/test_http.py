@@ -43,7 +43,6 @@ def test_same_origin_post_is_accepted(client: TestClient, user: str) -> None:
 
 
 def test_unknown_host_is_refused(client: TestClient, outbox: list[Mail]) -> None:
-    """Base do ataque de reset poisoning: um Host forjado nunca chega à aplicação."""
     response = client.post(
         "/api/password/forgot",
         json={"email": EMAIL},
@@ -54,7 +53,6 @@ def test_unknown_host_is_refused(client: TestClient, outbox: list[Mail]) -> None
 
 
 def test_form_encoded_body_is_refused(client: TestClient, user: str) -> None:
-    """Formulários HTML entre origens não conseguem enviar JSON."""
     response = client.post("/api/login", data={"email": EMAIL, "password": PASSWORD})
     assert response.status_code == 422
 

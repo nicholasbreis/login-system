@@ -55,7 +55,6 @@ def client(outbox: list[Mail]) -> TestClient:
 
 @pytest.fixture
 def user(client: TestClient, outbox: list[Mail]) -> str:
-    """Conta já cadastrada; a caixa de saída começa vazia."""
     assert client.post("/api/register", json={"email": EMAIL}).status_code == 202
     token = outbox.pop().token
     response = client.post("/api/register/complete", json={"token": token, "password": PASSWORD})
