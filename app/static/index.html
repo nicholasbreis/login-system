@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login Seguro</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="card">
+    <h1 id="title">Login Seguro</h1>
+    <p id="message" class="message" role="status" aria-live="polite" hidden></p>
+
+    <form id="view-login" data-action="login" hidden>
+      <label for="login-email">E-mail</label>
+      <input id="login-email" name="email" type="email" autocomplete="username" required maxlength="254">
+      <label for="login-password">Senha</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="512">
+      <button type="submit">Entrar</button>
+      <nav>
+        <a href="#/novo-cadastro">Criar conta</a>
+        <a href="#/esqueci">Esqueci minha senha</a>
+      </nav>
+    </form>
+
+    <form id="view-novo-cadastro" data-action="register" hidden>
+      <p>Enviaremos um link para confirmar o e-mail e definir a sua senha.</p>
+      <label for="register-email">E-mail</label>
+      <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="254">
+      <button type="submit">Continuar</button>
+      <nav><a href="#/login">Já tenho conta</a></nav>
+    </form>
+
+    <form id="view-esqueci" data-action="forgot" hidden>
+      <p>Informe o seu e-mail para receber um link de redefinição.</p>
+      <label for="forgot-email">E-mail</label>
+      <input id="forgot-email" name="email" type="email" autocomplete="email" required maxlength="254">
+      <button type="submit">Enviar link</button>
+      <nav><a href="#/login">Voltar ao login</a></nav>
+    </form>
+
+    <form id="view-senha" data-action="set-password" hidden>
+      <p class="hint">Use pelo menos 12 caracteres. Uma frase longa é fácil de lembrar e difícil de adivinhar.</p>
+      <label for="new-password">Nova senha</label>
+      <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+      <label for="confirm-password">Confirme a senha</label>
+      <input id="confirm-password" name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+      <button type="submit">Salvar senha</button>
+    </form>
+
+    <section id="view-conta" hidden>
+      <dl>
+        <dt>E-mail</dt>
+        <dd id="account-email"></dd>
+        <dt>Conta criada em</dt>
+        <dd id="account-created"></dd>
+      </dl>
+      <button id="logout" type="button">Sair</button>
+    </section>
+  </main>
+</body>
+</html>
